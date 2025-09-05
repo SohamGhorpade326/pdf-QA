@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+ 📄 PDF QnA with Gemini
 
-## Getting Started
+A Next.js 15 + Gemini API app that lets you upload a PDF, process its contents into embeddings, and then ask questions in natural language. The app retrieves relevant chunks and generates answers with Google Gemini.
 
-First, run the development server:
+---
 
+ 🚀 Features
+- Upload any PDF and extract text (`pdf-parse`).
+- Chunk text and generate embeddings (`embedding-001`).
+- Store embeddings in a simple in-memory vector store.
+- Ask questions → RAG pipeline fetches relevant context → Gemini (`gemini-1.5-flash-latest`) generates answers.
+- Modern UI built with Next.js App Router.
+
+---
+
+ 🛠️ Tech Stack
+- Next.js 15 (App Router)
+- TypeScript
+- Google Generative AI SDK (`@google/generative-ai`)
+- pdf-parse (for text extraction)
+
+---
+
+ ⚙️ Setup
+
+ 1. Clone the repo
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+   git clone https://github.com/YOUR_USERNAME/pdf-qna-gemini.git
+   cd pdf-qna-gemini
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+ 2. Install dependencies
+   npm install
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+ 3. Create .env.local
+   GEMINI_API_KEY=your_api_key_here
+   Get your key from Google AI Studio
+.
+ 4. Run locally
+   npm run dev
+   App runs at:
+   http://localhost:3000
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Testing
 
-## Learn More
+Upload a PDF (e.g. Solar System guide).
 
-To learn more about Next.js, take a look at the following resources:
+Wait until it says "Ready! You can now ask questions...".
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Ask:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+"Which planet has the Great Red Spot?"
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+"Why was Pluto reclassified as a dwarf planet?"
