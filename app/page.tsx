@@ -1,103 +1,130 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useRef, FormEvent, ChangeEvent } from "react";
+import { Spinner } from "@/components/ui/spinner";
+
+interface Message {
+  role: "user" | "assistant";
+  content: string;
+}
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [file, setFile] = useState<File | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isReady, setIsReady] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [currentQuestion, setCurrentQuestion] = useState("");
+  const [error, setError] = useState("");
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setFile(e.target.files[0]);
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!file) {
+      setError("Please select a PDF file first.");
+      return;
+    }
+    setIsProcessing(true);
+    setError("");
+    setMessages([]);
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error("Failed to upload and process PDF.");
+
+      setIsReady(true);
+      setMessages([{ role: "assistant", content: `Ready! You can now ask questions about ${file.name}.` }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An unknown error occurred.");
+      setIsReady(false);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleQuestionSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!currentQuestion.trim() || !isReady) return;
+
+    const newMessages: Message[] = [...messages, { role: "user", content: currentQuestion }];
+    setMessages(newMessages);
+    setCurrentQuestion("");
+    setIsProcessing(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: currentQuestion }),
+      });
+
+      if (!response.ok) throw new Error("Failed to get an answer.");
+
+      const { answer } = await response.json();
+      setMessages([...newMessages, { role: "assistant", content: answer }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An unknown error occurred.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <main className="flex min-h-screen flex-col items-center bg-gray-50 p-4 sm:p-8">
+      <div className="w-full max-w-2xl">
+        <h1 className="text-3xl font-bold text-center text-gray-800 mb-6">Mini PDF Q&A App</h1>
+
+        {/* Upload Section */}
+        <div className="bg-white p-6 rounded-lg shadow-md mb-6">
+          <h2 className="text-xl font-semibold mb-3">1. Upload your PDF</h2>
+          <div className="flex items-center space-x-4">
+            <input type="file" accept=".pdf" ref={fileInputRef} onChange={handleFileChange}
+              className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100" />
+            <button onClick={handleUpload} disabled={!file || isProcessing}
+              className="px-4 py-2 bg-violet-600 text-white rounded-full font-semibold disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center min-w-[100px]">
+              {isProcessing ? <Spinner /> : "Process"}
+            </button>
+          </div>
+          {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+
+        {/* Chat Section */}
+        {isReady && (
+          <div className="bg-white p-6 rounded-lg shadow-md">
+            <h2 className="text-xl font-semibold mb-4">2. Ask a Question</h2>
+            <div className="h-80 overflow-y-auto mb-4 p-4 border rounded-md bg-gray-50 space-y-4">
+              {messages.map((msg, index) => (
+                <div key={index} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div className={`p-3 rounded-lg max-w-sm ${msg.role === "user" ? "bg-violet-500 text-white" : "bg-gray-200 text-gray-800"}`}>
+                    <p className="text-sm">{msg.content}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={handleQuestionSubmit} className="flex items-center space-x-2">
+              <input type="text" value={currentQuestion} onChange={(e) => setCurrentQuestion(e.target.value)}
+                placeholder="Type your question here..." className="w-full p-2 border rounded-md focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                disabled={!isReady || isProcessing} />
+              <button type="submit" disabled={!isReady || isProcessing || !currentQuestion.trim()}
+                className="px-4 py-2 bg-violet-600 text-white rounded-md font-semibold disabled:bg-gray-400 disabled:cursor-not-allowed">
+                Ask
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
